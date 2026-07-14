@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="icon.png" type="image/png" />
+  <title>GitSwitch — switch GitHub accounts from your menu bar</title>
+  <meta name="description" content="GitSwitch is a native macOS menu bar app to switch between GitHub CLI accounts with one click. Free, open source, installable with Homebrew." />
+  <link rel="canonical" href="https://souhaibbenfarhat.github.io/gitswitch/" />
+  <meta name="author" content="Souhaib Ben Farhat" />
+
+  <meta property="og:title" content="GitSwitch — switch GitHub accounts from your menu bar" />
+  <meta property="og:description" content="A native macOS menu bar app to switch between GitHub CLI accounts with one click." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://souhaibbenfarhat.github.io/gitswitch/" />
+  <meta property="og:image" content="https://souhaibbenfarhat.github.io/gitswitch/icon.png" />
+  <meta name="twitter:card" content="summary" />
+
+  <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0d0f12" media="(prefers-color-scheme: dark)" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --text: #16181d;
+      --muted: #5b616d;
+      --line: #e9e4db;
+      --gs: #6b5cfa;
+      --code-bg: rgba(22, 24, 29, 0.05);
+      --shadow-sm: 0 1px 2px rgba(22,24,29,.04), 0 1px 3px rgba(22,24,29,.06);
+      --shadow-md: 0 2px 4px rgba(22,24,29,.05), 0 6px 16px rgba(22,24,29,.08);
+      --shadow-lg: 0 8px 24px rgba(22,24,29,.10), 0 2px 6px rgba(22,24,29,.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d0f12;
+        --surface: #14171c;
+        --text: #e8e9ec;
+        --muted: #99a0ac;
+        --line: #222730;
+        --gs: #a89bff;
+        --code-bg: rgba(232, 233, 236, 0.07);
+        --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+        --shadow-md: 0 4px 14px rgba(0,0,0,.5);
+        --shadow-lg: 0 10px 30px rgba(0,0,0,.6);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body { margin: 0; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    ::selection { background: var(--gs); color: #fff; }
+    :where(a, button):focus-visible { outline: 2px solid var(--gs); outline-offset: 2px; border-radius: 6px; }
+
+    .wrap { margin: 0 auto; width: 100%; max-width: 68rem; padding: 0 1.5rem; }
+    .display { font-family: 'Fraunces', ui-serif, Georgia, serif; letter-spacing: -0.02em; font-weight: 500; }
+    .muted { color: var(--muted); }
+    .gs { color: var(--gs); }
+    .label {
+      font-size: 0.7rem; font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.18em; color: var(--muted); margin: 0;
+    }
+    code {
+      background: var(--code-bg); border-radius: 6px; padding: 0.1em 0.4em;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85em;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 1rem; box-shadow: var(--shadow-sm);
+    }
+    .link-underline {
+      color: var(--gs);
+      background-image: linear-gradient(var(--gs), var(--gs));
+      background-size: 0% 1px; background-position: 0 100%; background-repeat: no-repeat;
+      transition: background-size 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .link-underline:hover { background-size: 100% 1px; }
+
+    /* Top bar */
+    .top { border-bottom: 1px solid var(--line); }
+    .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 3.5rem; }
+    .top a { font-size: 0.875rem; color: var(--muted); transition: color 0.2s; }
+    .top a:hover { color: var(--text); }
+
+    /* Hero */
+    .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 5rem 0 4rem; }
+    .hero img.icon { width: 7rem; height: 7rem; filter: drop-shadow(0 12px 24px rgba(107, 92, 250, 0.35)); }
+    .hero h1 { font-size: clamp(2.5rem, 6vw, 3.25rem); margin: 1.75rem 0 0; }
+    .hero .tagline { max-width: 34rem; font-size: 1.125rem; line-height: 1.65; margin: 1rem 0 0; }
+
+    .brew {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      width: 100%; max-width: 28rem; margin-top: 2rem; padding: 0.8rem 1rem;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem;
+      box-shadow: var(--shadow-sm); cursor: pointer; text-align: left;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.82rem; color: var(--text);
+      transition: box-shadow 0.2s;
+    }
+    .brew:hover { box-shadow: var(--shadow-md); }
+    .brew .copy {
+      flex-shrink: 0; font-family: 'Inter', sans-serif; font-size: 0.7rem; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted);
+    }
+    .brew:hover .copy { color: var(--gs); }
+
+    /* Popover mockup */
+    .mock { width: 324px; margin: 0 auto; padding-bottom: 5rem; }
+    .menubar {
+      display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem;
+      border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+      padding: 0.35rem 1rem; margin-bottom: 0.75rem; box-shadow: var(--shadow-sm);
+      font-size: 0.72rem; color: var(--muted);
+    }
+    .menubar img { width: 1.25rem; height: 1.25rem; border-radius: 50%; display: block; }
+    .popover {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 1.1rem;
+      padding: 0.5rem; box-shadow: var(--shadow-lg);
+    }
+    .pop-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem 0.5rem; }
+    .pop-glyph {
+      display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem;
+      background: linear-gradient(180deg, #6b5cfa, #8f45ed); color: #fff; flex-shrink: 0;
+    }
+    .pop-head p, .row p { margin: 0; }
+    .pop-title { font-size: 0.82rem; font-weight: 600; }
+    .pop-sub, .row-host { font-size: 0.7rem; color: var(--muted); }
+    .row { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.6rem; border-radius: 0.75rem; }
+    .row:hover.inactive { background: var(--code-bg); }
+    .row img { width: 2rem; height: 2rem; border-radius: 50%; }
+    .row.active img { box-shadow: 0 0 0 1.5px rgba(16, 185, 129, 0.8); }
+    .row.inactive img { box-shadow: 0 0 0 1px var(--line); }
+    .row-login { font-size: 0.82rem; }
+    .row.active .row-login { font-weight: 600; }
+    .row .check { margin-left: auto; width: 1rem; height: 1rem; color: #10b981; }
+    .pop-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 0.4rem 0.6rem 0.2rem; padding-top: 0.5rem; border-top: 1px solid var(--line);
+      font-size: 0.72rem; color: var(--muted);
+    }
+    .pop-foot .left { display: flex; align-items: center; gap: 0.4rem; }
+    .switch {
+      display: inline-block; width: 1.5rem; height: 0.875rem; border-radius: 999px; padding: 2px;
+      background: linear-gradient(180deg, #6b5cfa, #8f45ed);
+    }
+    .switch span { display: block; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: #fff; transform: translateX(0.625rem); }
+    .mock-caption { margin-top: 1rem; text-align: center; font-size: 0.78rem; color: var(--muted); }
+
+    /* Sections */
+    section.band { border-top: 1px solid var(--line); }
+    section.band .wrap { padding: 4.5rem 1.5rem; }
+    h2.section { font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.15; margin: 1rem 0 0; max-width: 36rem; }
+    h2.small { font-size: clamp(1.4rem, 3vw, 1.75rem); margin: 1rem 0 0; }
+    .lede { max-width: 46rem; font-size: 0.95rem; line-height: 1.7; margin: 1.25rem 0 0; }
+
+    .features { display: grid; gap: 1rem; margin-top: 2.5rem; }
+    @media (min-width: 640px) { .features { grid-template-columns: 1fr 1fr; } }
+    .features .card { padding: 1.5rem; }
+    .features h3 { font-family: 'Fraunces', serif; font-size: 1.125rem; font-weight: 500; letter-spacing: -0.01em; margin: 0; }
+    .features p { font-size: 0.92rem; line-height: 1.65; color: var(--muted); margin: 0.5rem 0 0; }
+
+    .duo { display: grid; gap: 3rem; }
+    @media (min-width: 768px) { .duo { grid-template-columns: 1fr 1fr; } }
+    .steps { list-style: none; margin: 1.5rem 0 0; padding: 0; font-size: 0.95rem; line-height: 1.7; }
+    .steps li { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
+    .steps .n { font-family: ui-monospace, monospace; color: var(--gs); }
+    .note { font-size: 0.88rem; line-height: 1.7; color: var(--muted); margin-top: 1.5rem; }
+
+    .specs { margin: 1.5rem 0 0; padding: 0 1.25rem; }
+    .specs > div {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem;
+      padding: 0.75rem 0; border-top: 1px solid var(--line);
+    }
+    .specs > div:first-child { border-top: none; }
+    .specs dt { flex-shrink: 0; font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+    .specs dd { margin: 0; font-size: 0.9rem; text-align: right; }
+
+    .terminal {
+      max-width: 42rem; margin-top: 2rem; padding: 1.5rem; overflow-x: auto;
+      font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85rem; line-height: 1.75;
+    }
+    .terminal p { margin: 0; white-space: nowrap; }
+    .terminal p.gap { margin-top: 1rem; }
+    .terminal .c { color: var(--muted); user-select: none; }
+
+    footer { border-top: 1px solid var(--line); }
+    footer .wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 4rem; font-size: 0.82rem; color: var(--muted);
+    }
+    footer a:hover { color: var(--text); }
+  </style>
+</head>
+
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a href="https://souhaibbenfarhat.github.io">← Souhaib Ben Farhat</a>
+      <a href="https://github.com/SouhaibBenFarhat/gitswitch" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <img class="icon" src="icon.png" alt="GitSwitch app icon" width="112" height="112" />
+      <h1 class="display">GitSwitch</h1>
+      <p class="tagline muted">Switch GitHub accounts from your menu bar.<br />Work and personal, one click apart.</p>
+
+      <button class="brew" id="copy-brew" type="button" aria-label="Copy install command">
+        <span><span class="c">$ </span>brew install --cask souhaibbenfarhat/tap/gitswitch</span>
+        <span class="copy" data-copy-label>copy</span>
+      </button>
+      <p style="margin-top:1rem"><a class="link-underline" style="font-size:0.875rem" href="https://github.com/SouhaibBenFarhat/gitswitch" rel="noopener">View source on GitHub</a></p>
+    </section>
+
+    <section class="mock" aria-label="Screenshot of the GitSwitch popover">
+      <div class="menubar" aria-hidden="true">
+        <img src="https://github.com/souhaibparcellab.png?size=48" alt="" />
+        <span>Mon 14 Jul</span>
+        <span>13:37</span>
+      </div>
+
+      <div class="popover">
+        <div class="pop-head">
+          <span class="pop-glyph">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-15.5-6.3M3 12a9 9 0 0 0 15.5 6.3" />
+              <path d="M5.5 2v4h4M18.5 22v-4h-4" />
+            </svg>
+          </span>
+          <div>
+            <p class="pop-title">GitSwitch</p>
+            <p class="pop-sub">Signed in as souhaibparcellab</p>
+          </div>
+        </div>
+
+        <div class="row active">
+          <img src="https://github.com/souhaibparcellab.png?size=64" alt="souhaibparcellab’s avatar" />
+          <div>
+            <p class="row-login">souhaibparcellab</p>
+            <p class="row-host">github.com</p>
+          </div>
+          <svg class="check" viewBox="0 0 24 24" fill="currentColor" aria-label="Active account">
+            <path fill-rule="evenodd" d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4.7-12.3a1 1 0 0 0-1.4-1.4L11 12.6l-2.3-2.3a1 1 0 1 0-1.4 1.4l3 3a1 1 0 0 0 1.4 0l5-5Z" clip-rule="evenodd" />
+          </svg>
+        </div>
+
+        <div class="row inactive">
+          <img src="https://github.com/SouhaibBenFarhat.png?size=64" alt="SouhaibBenFarhat’s avatar" />
+          <div>
+            <p class="row-login">SouhaibBenFarhat</p>
+            <p class="row-host">github.com</p>
+          </div>
+        </div>
+
+        <div class="pop-foot">
+          <span class="left"><span class="switch"><span></span></span> Launch at login</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" />
+          </svg>
+        </div>
+      </div>
+      <p class="mock-caption">The popover — your real accounts, live from the GitHub CLI.</p>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <p class="label">Why it exists</p>
+        <h2 class="display section">Two accounts. Zero terminal round-trips.</h2>
+        <p class="lede muted">
+          Juggling a work and a personal GitHub account means constantly running
+          <code>gh auth switch</code> and hoping you remembered. GitSwitch keeps the answer
+          in your menu bar and the fix one click away.
+        </p>
+
+        <div class="features">
+          <div class="card">
+            <h3>One-click switching</h3>
+            <p>Every account you're logged into with the GitHub CLI, one click apart. No terminal, no retyping.</p>
+          </div>
+          <div class="card">
+            <h3>Your avatar in the menu bar</h3>
+            <p>The active account's avatar is always visible, so you never push with the wrong identity again.</p>
+          </div>
+          <div class="card">
+            <h3>Always in sync</h3>
+            <p>GitSwitch watches gh's config. Switch in a terminal — or log in to a new account — and it updates instantly.</p>
+          </div>
+          <div class="card">
+            <h3>Native &amp; tiny</h3>
+            <p>SwiftUI end to end. No Electron, no daemon farm — a sub-megabyte app that feels like part of macOS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap duo">
+        <div>
+          <p class="label">How it works</p>
+          <h2 class="display small">Honest plumbing</h2>
+          <ol class="steps">
+            <li><span class="n">1.</span><span>Reads the GitHub CLI's <code>hosts.yml</code> to discover every signed-in account.</span></li>
+            <li><span class="n">2.</span><span>Runs <code>gh auth switch</code> when you pick one — since gh is your git credential helper, HTTPS push &amp; pull follow along.</span></li>
+            <li><span class="n">3.</span><span>Watches gh's config directory, so the menu bar never lies — even when you switch from a terminal.</span></li>
+          </ol>
+          <p class="note">Tokens never leave the GitHub CLI. GitSwitch doesn't read, store, or transmit them.</p>
+        </div>
+
+        <div>
+          <p class="label">Specs</p>
+          <h2 class="display small">At a glance</h2>
+          <dl class="specs card">
+            <div><dt>Version</dt><dd>0.1.0</dd></div>
+            <div><dt>Platform</dt><dd>macOS 14+ · Apple Silicon</dd></div>
+            <div><dt>Requires</dt><dd>GitHub CLI (gh), signed in</dd></div>
+            <div><dt>Download size</dt><dd>≈ 0.9 MB</dd></div>
+            <div><dt>Built with</dt><dd>Swift · SwiftUI · AppKit</dd></div>
+            <div><dt>License</dt><dd>MIT — open source</dd></div>
+            <div><dt>Distribution</dt><dd>Homebrew cask, or build from source</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <p class="label">Install</p>
+        <h2 class="display small">Up and running in one command</h2>
+        <div class="terminal card">
+          <p><span class="c"># install</span></p>
+          <p>brew install --cask souhaibbenfarhat/tap/gitswitch</p>
+          <p class="gap"><span class="c"># upgrade</span></p>
+          <p>brew upgrade --cask gitswitch</p>
+          <p class="gap"><span class="c"># uninstall</span></p>
+          <p>brew uninstall --cask gitswitch</p>
+          <p class="gap"><span class="c"># installed manually from the zip instead? clear Gatekeeper's</span></p>
+          <p class="gap" style="margin-top:0"><span class="c"># quarantine flag once, so the app opens without a "damaged" warning</span></p>
+          <p>xattr -dr com.apple.quarantine /Applications/GitSwitch.app</p>
+        </div>
+        <p class="note" style="max-width:46rem">
+          Requires the GitHub CLI with at least one account: <code>gh auth login</code>.
+          GitSwitch isn't notarized by Apple (it's ad-hoc signed) — the Homebrew cask clears the
+          quarantine flag for you on install, so the <code>xattr</code> line is only needed if you
+          download the zip from GitHub Releases yourself. Either way, you can always audit
+          <a class="link-underline" href="https://github.com/SouhaibBenFarhat/gitswitch" rel="noopener">the source</a>.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="https://souhaibbenfarhat.github.io">Built by Souhaib Ben Farhat</a>
+      <span>MIT · © 2026</span>
+    </div>
+  </footer>
+
+  <script>
+    const btn = document.getElementById('copy-brew');
+    const label = btn.querySelector('[data-copy-label]');
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('brew install --cask souhaibbenfarhat/tap/gitswitch');
+        label.textContent = 'copied ✓';
+        setTimeout(() => (label.textContent = 'copy'), 1600);
+      } catch {}
+    });
+  </script>
+</body>
+</html>
