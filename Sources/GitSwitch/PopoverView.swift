@@ -1,4 +1,5 @@
 import SwiftUI
+import GitSwitchCore
 
 struct PopoverView: View {
     @ObservedObject var store: AccountStore
@@ -15,6 +16,15 @@ struct PopoverView: View {
                 emptyState
             } else {
                 accountList
+            }
+
+            if let active = store.activeAccount, let calendar = store.calendars[active.login] {
+                Divider()
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                ContributionGraphView(calendar: calendar)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 10)
             }
 
             if let error = store.errorMessage {

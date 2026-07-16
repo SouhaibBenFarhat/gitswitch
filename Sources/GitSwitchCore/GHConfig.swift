@@ -1,17 +1,23 @@
 import Foundation
 
-struct GHAccount: Identifiable, Equatable {
-    let host: String
-    let login: String
-    var isActive: Bool
+public struct GHAccount: Identifiable, Equatable {
+    public let host: String
+    public let login: String
+    public var isActive: Bool
 
-    var id: String { "\(host)/\(login)" }
+    public var id: String { "\(host)/\(login)" }
+
+    public init(host: String, login: String, isActive: Bool) {
+        self.host = host
+        self.login = login
+        self.isActive = isActive
+    }
 }
 
 /// Reads the GitHub CLI's config to discover logged-in accounts.
 /// gh stores account state in hosts.yml even when tokens live in the keyring.
-enum GHConfig {
-    static var configDir: URL {
+public enum GHConfig {
+    public static var configDir: URL {
         let env = ProcessInfo.processInfo.environment
         if let custom = env["GH_CONFIG_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: custom)
@@ -23,9 +29,9 @@ enum GHConfig {
             .appendingPathComponent(".config/gh")
     }
 
-    static var hostsFile: URL { configDir.appendingPathComponent("hosts.yml") }
+    public static var hostsFile: URL { configDir.appendingPathComponent("hosts.yml") }
 
-    static func loadAccounts() -> [GHAccount] {
+    public static func loadAccounts() -> [GHAccount] {
         guard let yaml = try? String(contentsOf: hostsFile, encoding: .utf8) else { return [] }
         return parse(yaml: yaml)
     }
@@ -39,7 +45,7 @@ enum GHConfig {
     ///             bob:
     ///                 git_protocol: ssh
     ///         user: alice
-    static func parse(yaml: String) -> [GHAccount] {
+    public static func parse(yaml: String) -> [GHAccount] {
         var hostOrder: [String] = []
         var usersByHost: [String: [String]] = [:]
         var activeByHost: [String: String] = [:]
