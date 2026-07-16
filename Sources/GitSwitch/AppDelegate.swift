@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import GitSwitchCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {

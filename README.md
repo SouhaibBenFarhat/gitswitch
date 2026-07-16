@@ -24,6 +24,10 @@ the active account's avatar is always visible, and switching is one click away.
 - **Your avatar in the menu bar** — always know which account is active
 - **Stays in sync** — watches gh's config, so switches made in a terminal
   (or logins/logouts) show up instantly
+- **Contribution graph** — a GitHub-style heatmap for the active account,
+  with per-day counts on hover. Refetched every time the popover opens and
+  smoothed with a two-strike rule, so it never flickers the way the
+  profile-page graph does
 - **Native SwiftUI** — tiny footprint, feels like part of macOS
 - **Launch at login** toggle built in
 

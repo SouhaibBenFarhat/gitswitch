@@ -1,10 +1,12 @@
 import AppKit
 import SwiftUI
+import GitSwitchCore
 
 @MainActor
 final class AccountStore: ObservableObject {
     @Published private(set) var accounts: [GHAccount] = []
     @Published private(set) var avatars: [String: NSImage] = [:]
+    @Published private(set) var calendars: [String: ContributionCalendar] = [:]
     @Published private(set) var switchingLogin: String?
     @Published var errorMessage: String?
 
@@ -13,6 +15,8 @@ final class AccountStore: ObservableObject {
     var onActiveChanged: ((GHAccount?) -> Void)?
 
     private var watcher: DispatchSourceFileSystemObject?
+    private var smoothers: [String: ContributionSmoother] = [:]
+    private var contributionsInFlight: Set<String> = []
 
     var activeAccount: GHAccount? { accounts.first(where: { $0.isActive }) }
 
@@ -28,6 +32,7 @@ final class AccountStore: ObservableObject {
         }
         onActiveChanged?(activeAccount)
         for account in accounts { loadAvatarIfNeeded(account.login) }
+        refreshContributions()
     }
 
     func switchTo(_ account: GHAccount) {
@@ -43,6 +48,35 @@ final class AccountStore: ObservableObject {
             }
             switchingLogin = nil
             reload()
+        }
+    }
+
+    /// Refreshes the active account's contribution calendar. Runs on every
+    /// reload — i.e. app start, popover open, and account switches — and
+    /// feeds fetches through a two-strike smoother so GitHub's eventually
+    /// consistent counts never make the graph flicker up and down.
+    func refreshContributions() {
+        guard let account = activeAccount else { return }
+        let login = account.login
+        let host = account.host
+
+        if calendars[login] == nil, let cached = ContributionsService.cachedCalendar(for: login) {
+            var smoother = smoothers[login] ?? ContributionSmoother()
+            calendars[login] = smoother.ingest(cached)
+            smoothers[login] = smoother
+        }
+
+        guard !contributionsInFlight.contains(login) else { return }
+        contributionsInFlight.insert(login)
+
+        Task {
+            defer { contributionsInFlight.remove(login) }
+            guard let fetched = try? await ContributionsService.fetch(host: host, login: login) else { return }
+            var smoother = smoothers[login] ?? ContributionSmoother()
+            let displayed = smoother.ingest(fetched)
+            smoothers[login] = smoother
+            calendars[login] = displayed
+            ContributionsService.cache(displayed, for: login)
         }
     }
 
